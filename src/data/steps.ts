@@ -1,0 +1,417 @@
+import type { PhaseStep, StepId } from '../types/game'
+
+export const PRE_GAME_STEP_IDS: StepId[] = [
+  'pre_game.muster_leaders',
+  'pre_game.mission_deployment',
+  'pre_game.attacker_defender',
+  'pre_game.battle_formations',
+  'pre_game.deploy_armies',
+  'pre_game.first_turn',
+  'pre_game.pre_battle_rules',
+]
+
+export const TURN_STEP_IDS: StepId[] = [
+  'turn.start',
+  'command.start',
+  'command.gain_cp',
+  'command.battle_shock',
+  'command.abilities',
+  'command.end',
+  'movement.start',
+  'movement.move',
+  'movement.reinforcements',
+  'movement.end',
+  'shooting.start',
+  'shooting.shoot',
+  'shooting.end',
+  'charge.start',
+  'charge.charge',
+  'charge.end',
+  'fight.start',
+  'fight.pile_in',
+  'fight.fight',
+  'fight.consolidate',
+  'fight.end',
+  'turn.end',
+]
+
+export const PHASE_STEPS: PhaseStep[] = [
+  {
+    id: 'pre_game.muster_leaders',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Muster & Attach Leaders',
+    shortName: 'Muster',
+    explainer:
+      'Confirm your Warlord, lock in 1–3 Detachments, and attach Leader or Support units to Bodyguard units before anyone rolls dice.',
+    checklist: [
+      'Confirm which CHARACTER is your Warlord.',
+      'Record 1–3 Detachments for this battle.',
+      'Attach each Leader to a legal Bodyguard unit.',
+      'Leave Support units attached if your roster uses them.',
+    ],
+  },
+  {
+    id: 'pre_game.mission_deployment',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Mission & Deployment Map',
+    shortName: 'Mission',
+    explainer:
+      'Draw Force Disposition cards for the Primary Mission, set the Deployment card and terrain objectives, decide on an optional Twist, then choose Tactical or Fixed Secondaries.',
+    checklist: [
+      'Reveal the Primary Mission from the Force Disposition cards.',
+      'Place terrain and objective markers from the Deployment card.',
+      'Agree whether an optional Twist is in play.',
+      'Choose Tactical or Fixed Secondaries.',
+    ],
+  },
+  {
+    id: 'pre_game.attacker_defender',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Attacker & Defender',
+    shortName: 'Roles',
+    explainer:
+      'Roll off. The winner chooses to be the Attacker or the Defender. The Defender will place the first unit when armies deploy.',
+    checklist: [
+      'Both players roll off.',
+      'The winner picks Attacker or Defender.',
+      'Note your role — it decides who drops first.',
+    ],
+  },
+  {
+    id: 'pre_game.battle_formations',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Declare Battle Formations',
+    shortName: 'Formations',
+    explainer:
+      'Secretly assign units to Transports and Strategic Reserves. AIRCRAFT must start in Reserves. Highlight Deep Strike units so you remember they can arrive later.',
+    checklist: [
+      'Embark units into Transports that have room.',
+      'A Dedicated Transport must start with a unit embarked.',
+      'Place chosen units into Strategic Reserves (max half your points).',
+      'AIRCRAFT must start in Reserves. Mark Deep Strike units.',
+    ],
+  },
+  {
+    id: 'pre_game.deploy_armies',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Deploy Armies',
+    shortName: 'Deploy',
+    explainer:
+      'Players alternate placing one unit at a time, starting with the Defender. Infiltrators set up more than 8" from the enemy zone and enemy units. A TITANIC drop makes that player skip their next drop. Resolve Redeploy triggers after both armies are down.',
+    checklist: [
+      'Defender places the first unit, then alternate.',
+      'Keep Infiltrators more than 8" from the enemy zone and units.',
+      'If a player deploys a TITANIC unit, they skip their next drop.',
+      'After deployment, resolve any Redeploy abilities.',
+    ],
+  },
+  {
+    id: 'pre_game.first_turn',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Determine First Turn',
+    shortName: 'First Turn',
+    explainer:
+      'Roll off again. The winner chooses who takes the first turn. That choice sets the active player for every Battle Round.',
+    checklist: [
+      'Both players roll off.',
+      'The winner picks who goes first.',
+      'The same player will go first in every Battle Round.',
+    ],
+  },
+  {
+    id: 'pre_game.pre_battle_rules',
+    stage: 'pre_game',
+    phase: 'Pre-Game',
+    name: 'Resolve Pre-Battle Rules',
+    shortName: 'Pre-Battle',
+    explainer:
+      'Starting with the first-turn player, alternate resolving pre-battle rules. Scouts X" can move, ending more than 8" from enemies, or a Scouts unit in Reserves can set up in its deployment zone.',
+    checklist: [
+      'First-turn player resolves a pre-battle rule, then alternate.',
+      'Scouts units in the deployment zone may make a Scout move.',
+      'Scout moves must end more than 8" from enemy units.',
+      'Scouts in Reserves may instead set up wholly in their deployment zone.',
+    ],
+  },
+  {
+    id: 'battle_round.start',
+    stage: 'battle',
+    phase: 'Battle Round',
+    name: 'Start of Battle Round',
+    shortName: 'Round Start',
+    explainer:
+      'Resolve rules that trigger at the start of the Battle Round before either player takes a turn. Strategic Commander grants +1 CP if your Warlord is still on the table.',
+    checklist: [
+      'Resolve start-of-round army and mission rules.',
+      'If your Warlord has Strategic Commander and is not destroyed, gain 1 CP.',
+      'Then the first-turn player begins their turn.',
+    ],
+  },
+  {
+    id: 'turn.start',
+    stage: 'battle',
+    phase: 'Start of Turn',
+    name: 'Start of Turn',
+    shortName: 'Turn Start',
+    explainer: 'Resolve rules that trigger at the start of this player’s turn, then move into the Command Phase.',
+    checklist: ['Resolve start-of-turn abilities.', 'Check which units are destroyed, shocked, or in Reserves.'],
+  },
+  {
+    id: 'command.start',
+    stage: 'battle',
+    phase: 'Command Phase',
+    name: 'Start of Command Phase',
+    shortName: 'Command Start',
+    explainer: 'Resolve rules that trigger at the start of the Command Phase, such as a once-per-battle war cry.',
+    checklist: ['Resolve start-of-Command abilities.', 'Note any once-per-battle army rules you want to call now.'],
+  },
+  {
+    id: 'command.gain_cp',
+    stage: 'battle',
+    phase: 'Command Phase',
+    name: 'Gain Core CP',
+    shortName: 'Gain CP',
+    explainer: 'Both players gain 1 Core CP. These are normal Command Points — spend them on Stratagems later.',
+    checklist: ['Both players gain 1 CP.', 'Tap the Core CP button so the HUD stays honest.'],
+  },
+  {
+    id: 'command.battle_shock',
+    stage: 'battle',
+    phase: 'Command Phase',
+    name: 'Battle-shock',
+    shortName: 'Battle-shock',
+    explainer:
+      'The active player tests every unit that is already Battle-shocked or at/below Half-strength. In 11th Edition a Battle-shocked unit must pass a test to clear the status. Failed units have OC “-” and cannot be targeted by Stratagems.',
+    checklist: [
+      'List units that are Battle-shocked or Half-strength.',
+      'Roll Leadership for each. A pass clears Battle-shock.',
+      'A fail leaves the unit Battle-shocked.',
+      'Insane Bravery can auto-pass one test, once per battle.',
+    ],
+  },
+  {
+    id: 'command.abilities',
+    stage: 'battle',
+    phase: 'Command Phase',
+    name: 'Command Abilities',
+    shortName: 'Command Abilities',
+    explainer: 'Use Command-phase abilities that are not start, CP, Battle-shock, or end-of-phase triggers.',
+    checklist: ['Resolve remaining Command abilities.', 'Mark units that used a Stratagem this phase.'],
+  },
+  {
+    id: 'command.end',
+    stage: 'battle',
+    phase: 'Command Phase',
+    name: 'End of Command Phase',
+    shortName: 'Command End',
+    explainer:
+      'Resolve end-of-Command rules. Sticky Objective abilities often lock an objective here if the unit still controls it.',
+    checklist: ['Resolve end-of-Command abilities.', 'Check sticky objectives before units move away.'],
+  },
+  {
+    id: 'movement.start',
+    stage: 'battle',
+    phase: 'Movement Phase',
+    name: 'Start of Movement Phase',
+    shortName: 'Move Start',
+    explainer: 'Resolve rules that trigger at the start of the Movement Phase, then begin moving units.',
+    checklist: ['Resolve start-of-Movement abilities.'],
+  },
+  {
+    id: 'movement.move',
+    stage: 'battle',
+    phase: 'Movement Phase',
+    name: 'Move Units',
+    shortName: 'Move',
+    explainer:
+      'Each eligible unit makes a Normal, Advance, or Fall Back move, or Disembarks. Advance and Fall Back usually stop a unit charging later. Mark units that have acted.',
+    checklist: [
+      'Pick a move: Normal, Advance, Fall Back, or Disembark.',
+      'Remain coherent and outside enemy Engagement Range unless Falling Back.',
+      'Mark each unit that moved or disembarked.',
+    ],
+  },
+  {
+    id: 'movement.reinforcements',
+    stage: 'battle',
+    phase: 'Movement Phase',
+    name: 'Reinforcements',
+    shortName: 'Reinforcements',
+    explainer:
+      'Units arriving from Strategic Reserves or Deep Strike make an Ingress move and must set up more than 8" from enemy units.',
+    checklist: [
+      'Choose which Reserve units arrive this turn.',
+      'Set them up more than 8" from all enemy units.',
+      'Deep Strike can ignore the battlefield-edge restriction.',
+    ],
+  },
+  {
+    id: 'movement.end',
+    stage: 'battle',
+    phase: 'Movement Phase',
+    name: 'End of Movement Phase',
+    shortName: 'Move End',
+    explainer:
+      'Resolve end-of-Movement rules. This is the window for the opponent’s Fire Overwatch and Rapid Ingress.',
+    checklist: [
+      'Opponent may Fire Overwatch with an unengaged unit.',
+      'Opponent may Rapid Ingress a Reserve unit after Battle Round 1.',
+      'Resolve any other end-of-Movement abilities.',
+    ],
+  },
+  {
+    id: 'shooting.start',
+    stage: 'battle',
+    phase: 'Shooting Phase',
+    name: 'Start of Shooting Phase',
+    shortName: 'Shoot Start',
+    explainer:
+      'Resolve start-of-Shooting rules. The opponent can use Smokescreen on a SMOKE unit before shots are fired.',
+    checklist: ['Opponent may use Smokescreen.', 'Note Hidden units before anyone shoots.'],
+  },
+  {
+    id: 'shooting.shoot',
+    stage: 'battle',
+    phase: 'Shooting Phase',
+    name: 'Shoot',
+    shortName: 'Shoot',
+    explainer:
+      'Eligible units shoot one at a time. Cover worsens Ballistic Skill by 1. Hidden units cannot be targeted by enemies more than 15" away. Close-Quarters Shooting lets engaged units fire pistols and similar weapons.',
+    checklist: [
+      'Select a unit, then a shooting type: Normal, Assault, Close-Quarters, or Indirect.',
+      'Apply −1 BS if the target has the Benefit of Cover.',
+      'Hidden targets are untargetable beyond 15".',
+      'Mark each unit that shot.',
+    ],
+  },
+  {
+    id: 'shooting.end',
+    stage: 'battle',
+    phase: 'Shooting Phase',
+    name: 'End of Shooting Phase',
+    shortName: 'Shoot End',
+    explainer: 'Resolve rules that trigger at the end of the Shooting Phase.',
+    checklist: ['Resolve end-of-Shooting abilities.', 'Units that shot this turn lose Hidden.'],
+  },
+  {
+    id: 'charge.start',
+    stage: 'battle',
+    phase: 'Charge Phase',
+    name: 'Start of Charge Phase',
+    shortName: 'Charge Start',
+    explainer: 'Resolve rules that trigger at the start of the Charge Phase.',
+    checklist: ['Resolve start-of-Charge abilities.', 'Skip units that Advanced or Fell Back unless a rule says otherwise.'],
+  },
+  {
+    id: 'charge.charge',
+    stage: 'battle',
+    phase: 'Charge Phase',
+    name: 'Charge',
+    shortName: 'Charge',
+    explainer:
+      'Declare a charge only if an enemy is within 12". Roll 2D6 for distance, then pick legal targets within 12" and within that roll. Models that can must end within 1" of a target, and the unit must finish engaged.',
+    checklist: [
+      'Declare a charge if an enemy is within 12" and the unit is eligible.',
+      'Roll 2D6 — that is the maximum charge distance.',
+      'Pick targets within 12" and within the rolled distance.',
+      'End the move engaged, with models within 1" where possible.',
+    ],
+  },
+  {
+    id: 'charge.end',
+    stage: 'battle',
+    phase: 'Charge Phase',
+    name: 'End of Charge Phase',
+    shortName: 'Charge End',
+    explainer: 'Resolve end-of-Charge rules, including Heroic Intervention if you want it on the table.',
+    checklist: ['Resolve end-of-Charge abilities.', 'Mark units that charged — they Fight First this turn.'],
+  },
+  {
+    id: 'fight.start',
+    stage: 'battle',
+    phase: 'Fight Phase',
+    name: 'Start of Fight Phase',
+    shortName: 'Fight Start',
+    explainer: 'Both players act in the Fight Phase. Resolve start-of-Fight rules before anyone piles in.',
+    checklist: ['Resolve start-of-Fight abilities.', 'Note which units charged and which are engaged.'],
+  },
+  {
+    id: 'fight.pile_in',
+    stage: 'battle',
+    phase: 'Fight Phase',
+    name: 'Pile In',
+    shortName: 'Pile In',
+    explainer:
+      'All eligible units pile in up to 3" before any attacks. The active player piles in first, then the opponent. Units that charged, are engaged, or will overrun can pile in.',
+    checklist: [
+      'Active player piles in eligible units up to 3".',
+      'Opponent then piles in.',
+      'Models already in base contact stay put.',
+    ],
+  },
+  {
+    id: 'fight.fight',
+    stage: 'battle',
+    phase: 'Fight Phase',
+    name: 'Fight',
+    shortName: 'Fight',
+    explainer:
+      'Fights First units go first, starting with the active player, then players alternate. After those combats, remaining eligible units fight the same way. An Overrun Fight can pull a unit into a new combat.',
+    checklist: [
+      'Resolve Fights First combats, active player first.',
+      'Then alternate remaining eligible units.',
+      'Opponent may Counter-Offensive after one of your units fights.',
+      'Resolve Overrun Fights if a charger’s target is already gone.',
+    ],
+  },
+  {
+    id: 'fight.consolidate',
+    stage: 'battle',
+    phase: 'Fight Phase',
+    name: 'Consolidate',
+    shortName: 'Consolidate',
+    explainer: 'After fights, all eligible units consolidate up to 3". Active player consolidates first.',
+    checklist: ['Active player consolidates eligible units up to 3".', 'Opponent then consolidates.'],
+  },
+  {
+    id: 'fight.end',
+    stage: 'battle',
+    phase: 'Fight Phase',
+    name: 'End of Fight Phase',
+    shortName: 'Fight End',
+    explainer: 'Resolve rules that trigger at the end of the Fight Phase.',
+    checklist: ['Resolve end-of-Fight abilities.', 'Clear temporary Fight Phase markers.'],
+  },
+  {
+    id: 'turn.end',
+    stage: 'battle',
+    phase: 'End of Turn',
+    name: 'End of Turn',
+    shortName: 'Turn End',
+    explainer:
+      'First resolve non-mission rules that trigger at the end of the turn, then both players score mission points that apply now.',
+    checklist: ['Resolve non-mission end-of-turn rules.', 'Score mission VP.', 'Update the VP counters.'],
+  },
+  {
+    id: 'battle_round.end',
+    stage: 'battle',
+    phase: 'Battle Round',
+    name: 'End of Battle Round',
+    shortName: 'Round End',
+    explainer:
+      'Resolve non-mission end-of-round rules, then mission scoring. If this is not Battle Round 5, the next round begins with the same first-turn player.',
+    checklist: ['Resolve non-mission end-of-round rules.', 'Score mission VP.', 'Advance to the next Battle Round or end the battle.'],
+  },
+]
+
+export const STEP_BY_ID: Record<StepId, PhaseStep> = Object.fromEntries(
+  PHASE_STEPS.map((step) => [step.id, step]),
+) as Record<StepId, PhaseStep>
+
+export const ALL_STEP_IDS: StepId[] = PHASE_STEPS.map((step) => step.id)
