@@ -49,6 +49,7 @@ function blankUnits(rosterId: RosterId): UnitState[] {
     stratagemUsedThisPhase: false,
     actedThisPhase: false,
     scoutResolved: false,
+    weaponsUsedThisPhase: [],
   }))
 }
 
@@ -129,6 +130,7 @@ function resetPhaseFlags(state: GameState): GameState {
       ...unit,
       stratagemUsedThisPhase: false,
       actedThisPhase: false,
+      weaponsUsedThisPhase: [],
     })),
   }
 }
@@ -181,6 +183,9 @@ type Action =
   | { type: 'claimStrategicCommander' }
   | { type: 'battleShock'; unitId: string; passed: boolean }
   | { type: 'toggleUnit'; unitId: string; field: keyof Pick<UnitState, 'isBattleShocked' | 'isHalfStrength' | 'isEngaged' | 'isHidden' | 'isDestroyed' | 'actedThisPhase'> }
+  | { type: 'markWeaponUsed'; unitId: string; weaponId: string }
+  | { type: 'finishUnit'; unitId: string }
+  | { type: 'skipToMovementEnd' }
   | { type: 'setDeployment'; unitId: string; status: DeploymentStatus }
   | { type: 'useTrigger'; triggerId: string; unitId?: string }
   | { type: 'addCustom'; trigger: CustomTrigger }
@@ -316,6 +321,32 @@ function reducer(state: GameState, action: Action): GameState {
           unit.unitId === action.unitId ? { ...unit, isBattleShocked: !action.passed } : unit,
         ),
       }
+    case 'markWeaponUsed':
+      return {
+        ...state,
+        units: state.units.map((unit) =>
+          unit.unitId === action.unitId && !unit.weaponsUsedThisPhase.includes(action.weaponId)
+            ? { ...unit, weaponsUsedThisPhase: [...unit.weaponsUsedThisPhase, action.weaponId] }
+            : unit,
+        ),
+      }
+    case 'finishUnit':
+      return {
+        ...state,
+        units: state.units.map((unit) =>
+          unit.unitId === action.unitId ? { ...unit, actedThisPhase: true } : unit,
+        ),
+      }
+    case 'skipToMovementEnd':
+      return applyCursor(
+        state,
+        jumpCursor(state, {
+          stage: 'battle',
+          stepId: 'movement.end',
+          battleRound: state.battleRound,
+          turnSlot: state.turnSlot,
+        }),
+      )
     case 'toggleUnit':
       return {
         ...state,

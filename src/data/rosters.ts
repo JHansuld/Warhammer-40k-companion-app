@@ -1,6 +1,10 @@
-import type { RosterDefinition, RosterId } from '../types/game'
+import type { RosterDefinition, RosterId, UnitDefinition } from '../types/game'
+import { profileForUnit } from './profiles'
 
-export const ROSTERS: Record<RosterId, RosterDefinition> = {
+type UnitDraft = Omit<UnitDefinition, 'defense' | 'weapons'>
+type RosterDraft = Omit<RosterDefinition, 'units'> & { units: UnitDraft[] }
+
+export const ROSTERS: Record<RosterId, RosterDraft> = {
   'space-marines': {
     id: 'space-marines',
     name: 'Space Marines',
@@ -80,6 +84,14 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
         name: 'Smoke',
         summary: 'Legal target for the Smokescreen Stratagem.',
         rulesText: 'This unit has the SMOKE keyword and can be targeted by Smokescreen.',
+        defensePhases: ['shooting'],
+      },
+      {
+        id: 'stealth',
+        name: 'Stealth',
+        summary: 'Ranged attacks against this unit have -1 to hit.',
+        rulesText: 'Each time a ranged attack targets this unit, subtract 1 from the hit roll.',
+        defensePhases: ['shooting'],
       },
       {
         id: 'firing-deck',
@@ -132,7 +144,7 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
         points: 75,
         models: 5,
         keywords: ['INFANTRY', 'IMPERIUM', 'ADEPTUS ASTARTES', 'PHOBOS', 'SCOUT SQUAD'],
-        abilityIds: ['infiltrators', 'scouts-6', 'guerilla-tactics'],
+        abilityIds: ['infiltrators', 'scouts-6', 'guerilla-tactics', 'stealth'],
         infiltrators: true,
         scoutsInches: 6,
       },
@@ -142,7 +154,7 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
         points: 75,
         models: 5,
         keywords: ['INFANTRY', 'IMPERIUM', 'ADEPTUS ASTARTES', 'PHOBOS', 'SCOUT SQUAD'],
-        abilityIds: ['infiltrators', 'scouts-6', 'guerilla-tactics'],
+        abilityIds: ['infiltrators', 'scouts-6', 'guerilla-tactics', 'stealth'],
         infiltrators: true,
         scoutsInches: 6,
       },
@@ -206,6 +218,14 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
         name: 'Distraction Grot',
         summary: 'Mark an enemy within 12" so they are easier to spot.',
         rulesText: 'In your Movement Phase, increase one nearby enemy’s detection range by 3" until the end of the turn.',
+        defensePhases: ['movement', 'shooting'],
+      },
+      {
+        id: 'stealth',
+        name: 'Stealth',
+        summary: 'Ranged attacks against this unit have -1 to hit.',
+        rulesText: 'Each time a ranged attack targets this unit, subtract 1 from the hit roll.',
+        defensePhases: ['shooting'],
       },
       {
         id: 'get-da-good-bitz',
@@ -282,7 +302,7 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
         points: 115,
         models: 10,
         keywords: ['INFANTRY', 'ORKS', 'KOMMANDOS'],
-        abilityIds: ['infiltrators', 'distraction-grot'],
+        abilityIds: ['infiltrators', 'distraction-grot', 'stealth'],
         infiltrators: true,
       },
       {
@@ -291,7 +311,7 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
         points: 115,
         models: 10,
         keywords: ['INFANTRY', 'ORKS', 'KOMMANDOS'],
-        abilityIds: ['infiltrators', 'distraction-grot'],
+        abilityIds: ['infiltrators', 'distraction-grot', 'stealth'],
         infiltrators: true,
       },
       {
@@ -329,10 +349,33 @@ export const ROSTERS: Record<RosterId, RosterDefinition> = {
   },
 }
 
-export function getRoster(id: RosterId): RosterDefinition {
-  return ROSTERS[id]
+function attachProfiles(unit: UnitDraft): UnitDefinition {
+  const profile = profileForUnit(unit.id)
+  return { ...unit, defense: profile.defense, weapons: profile.weapons }
 }
 
-export function rosterPoints(roster: RosterDefinition): number {
+function withDefensePhases(roster: RosterDraft): RosterDefinition {
+  return {
+    ...roster,
+    abilities: roster.abilities.map((ability) => {
+      if (ability.defensePhases) return ability
+      if (ability.id === 'smoke') return { ...ability, defensePhases: ['shooting'] }
+      if (ability.id === 'objective-secured') return { ...ability, defensePhases: ['command'] }
+      if (ability.id === 'guerilla-tactics') return { ...ability, defensePhases: ['fight'] }
+      if (ability.id === 'grot-riggers') return { ...ability, defensePhases: ['command', 'movement'] }
+      if (ability.id === 'deep-strike' || ability.id === 'infiltrators') {
+        return { ...ability, defensePhases: ['movement'] }
+      }
+      return ability
+    }),
+    units: roster.units.map(attachProfiles),
+  }
+}
+
+export function getRoster(id: RosterId): RosterDefinition {
+  return withDefensePhases(ROSTERS[id])
+}
+
+export function rosterPoints(roster: { units: Array<{ points: number }> }): number {
   return roster.units.reduce((sum, unit) => sum + unit.points, 0)
 }

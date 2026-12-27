@@ -1,18 +1,35 @@
+import { DefenseCards } from './DefenseCards'
 import type { GameDispatch } from '../state/useGame'
-import type { GameState, RosterDefinition } from '../types/game'
+import type { GameState, RosterDefinition, WeaponType } from '../types/game'
 
 interface Props {
   state: GameState
   roster: RosterDefinition
   dispatch: GameDispatch
+  onOpenCombat: (unitId: string, weaponType: WeaponType) => void
+  onSkipPhase: () => void
 }
 
 function unitName(roster: RosterDefinition, id: string): string {
   return roster.units.find((unit) => unit.id === id)?.name ?? id
 }
 
-export function StepActions({ state, roster, dispatch }: Props) {
+function opponentDefensePhase(state: GameState): boolean {
+  if (state.stage !== 'battle' || state.activePlayer !== 'opponent') return false
+  return (
+    state.currentStepId.startsWith('command.') ||
+    state.currentStepId.startsWith('movement.') ||
+    state.currentStepId.startsWith('shooting.') ||
+    state.currentStepId.startsWith('charge.')
+  )
+}
+
+export function StepActions({ state, roster, dispatch, onOpenCombat, onSkipPhase }: Props) {
   const step = state.currentStepId
+
+  if (opponentDefensePhase(state) && step !== 'movement.reinforcements' && step !== 'command.gain_cp' && step !== 'command.battle_shock') {
+    return <DefenseCards state={state} roster={roster} />
+  }
 
   if (step === 'pre_game.muster_leaders') {
     const leaders = roster.units.filter((unit) => unit.canLead)
@@ -385,6 +402,22 @@ export function StepActions({ state, roster, dispatch }: Props) {
   }
 
   if (step === 'movement.reinforcements') {
+    if (state.battleRound === 1) {
+      return (
+        <div className="space-y-3">
+          <p className="rounded-xl bg-[rgba(224,177,90,0.12)] px-3 py-3 text-sm leading-6">
+            Reinforcements cannot arrive on Turn 1. Strategic Reserves and Deep Strike units stay off the battlefield unless a unit has a specific Turn 1 exception.
+          </p>
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'skipToMovementEnd' })}
+            className="min-h-14 w-full rounded-2xl bg-[var(--amber)] font-semibold text-black"
+          >
+            Skip to End of Movement
+          </button>
+        </div>
+      )
+    }
     const reserves = state.units.filter((unit) => unit.deploymentStatus === 'in_reserves' && !unit.isDestroyed)
     return (
       <div className="space-y-2">
@@ -403,7 +436,35 @@ export function StepActions({ state, roster, dispatch }: Props) {
     )
   }
 
-  if (['movement.move', 'shooting.shoot', 'charge.charge', 'fight.fight'].includes(step)) {
+  if (step === 'shooting.shoot' && state.activePlayer === 'you') {
+    return (
+      <CombatUnitList
+        state={state}
+        roster={roster}
+        actionLabel="Shot"
+        idleLabel="Open weapons"
+        onOpen={(unitId) => onOpenCombat(unitId, 'ranged')}
+        onSkip={onSkipPhase}
+        skipLabel="Skip Shooting Phase"
+      />
+    )
+  }
+
+  if (step === 'fight.fight') {
+    return (
+      <CombatUnitList
+        state={state}
+        roster={roster}
+        actionLabel="Fought"
+        idleLabel="Open melee"
+        onOpen={(unitId) => onOpenCombat(unitId, 'melee')}
+        onSkip={onSkipPhase}
+        skipLabel="Skip Fight Phase"
+      />
+    )
+  }
+
+  if (['movement.move', 'charge.charge'].includes(step) && state.activePlayer === 'you') {
     return (
       <div className="space-y-2">
         {state.units
@@ -424,4 +485,47 @@ export function StepActions({ state, roster, dispatch }: Props) {
   }
 
   return null
+}
+
+function CombatUnitList({
+  state,
+  roster,
+  actionLabel,
+  idleLabel,
+  onOpen,
+  onSkip,
+  skipLabel,
+}: {
+  state: GameState
+  roster: RosterDefinition
+  actionLabel: string
+  idleLabel: string
+  onOpen: (unitId: string) => void
+  onSkip: () => void
+  skipLabel: string
+}) {
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={onSkip}
+        className="min-h-12 w-full rounded-xl border border-[var(--line)] font-semibold"
+      >
+        {skipLabel}
+      </button>
+      {state.units
+        .filter((unit) => !unit.isDestroyed && unit.deploymentStatus === 'on_battlefield')
+        .map((live) => (
+          <button
+            key={live.unitId}
+            type="button"
+            onClick={() => onOpen(live.unitId)}
+            className={`w-full rounded-xl px-3 py-3 text-left ${live.actedThisPhase ? 'bg-[rgba(52,211,153,0.16)]' : 'bg-[var(--panel-2)]'}`}
+          >
+            {unitName(roster, live.unitId)}
+            <span className="ml-2 text-xs text-[var(--muted)]">{live.actedThisPhase ? actionLabel : idleLabel}</span>
+          </button>
+        ))}
+    </div>
+  )
 }

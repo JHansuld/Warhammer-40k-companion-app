@@ -8,7 +8,13 @@ export function loadGame(): GameState | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as GameState
     if (parsed.version !== 1 || !parsed.stage) return null
-    return parsed
+    return {
+      ...parsed,
+      units: (parsed.units ?? []).map((unit) => ({
+        ...unit,
+        weaponsUsedThisPhase: unit.weaponsUsedThisPhase ?? [],
+      })),
+    }
   } catch {
     return null
   }

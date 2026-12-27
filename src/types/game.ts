@@ -94,6 +94,29 @@ export interface UnitAbility {
   name: string
   summary: string
   rulesText: string
+  defensePhases?: Array<'command' | 'movement' | 'shooting' | 'charge' | 'fight'>
+}
+
+export type WeaponType = 'ranged' | 'melee'
+
+export interface WeaponProfile {
+  id: string
+  name: string
+  type: WeaponType
+  attacks: string
+  skill: number | null
+  strength: number
+  ap: number
+  damage: string
+  keywords: string[]
+}
+
+export interface DefenseProfile {
+  toughness: number
+  save: number
+  invuln?: number
+  wounds: number
+  models: number
 }
 
 export interface UnitDefinition {
@@ -103,6 +126,8 @@ export interface UnitDefinition {
   models: number
   keywords: string[]
   abilityIds: string[]
+  defense: DefenseProfile
+  weapons: WeaponProfile[]
   isWarlord?: boolean
   canLead?: boolean
   canBeLed?: boolean
@@ -141,6 +166,7 @@ export interface UnitState {
   stratagemUsedThisPhase: boolean
   actedThisPhase: boolean
   scoutResolved: boolean
+  weaponsUsedThisPhase: string[]
 }
 
 export interface CustomTrigger {

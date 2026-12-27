@@ -3,6 +3,7 @@ import { BottomNav } from './components/BottomNav'
 import { CustomTriggerSheet } from './components/CustomTriggerSheet'
 import { Hud } from './components/Hud'
 import { PhaseSheet } from './components/PhaseSheet'
+import { CombatScreen } from './components/CombatScreen'
 import { SetupScreen } from './components/SetupScreen'
 import { StepActions } from './components/StepActions'
 import { TriggerList } from './components/TriggerList'
@@ -10,12 +11,14 @@ import { UnitsDrawer } from './components/UnitsDrawer'
 import { currentStep, previousCursor } from './lib/flow'
 import { surfaceCustomTriggers, surfaceTriggers } from './lib/triggers'
 import { useGame } from './state/useGame'
+import type { WeaponType } from './types/game'
 
 export default function App() {
   const { state, dispatch, roster } = useGame()
   const [unitsOpen, setUnitsOpen] = useState(false)
   const [jumpOpen, setJumpOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
+  const [combat, setCombat] = useState<{ unitId: string; weaponType: WeaponType } | null>(null)
 
   if (state.stage === 'setup' || !roster) {
     return (
@@ -64,14 +67,30 @@ export default function App() {
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--amber)]">{step.phase}</p>
           <h1 className="mt-1 text-2xl font-semibold leading-tight">{step.name}</h1>
           <h2 className="mt-3 text-sm font-semibold text-[var(--muted)]">What happens here</h2>
-          <p className="mt-1 text-sm leading-6">{step.explainer}</p>
+          <p className="mt-1 text-sm leading-6">
+            {state.currentStepId === 'movement.reinforcements' && state.battleRound === 1
+              ? 'Battle Round 1: Strategic Reserves and Deep Strike units cannot arrive during Reinforcements unless a unit has a specific Turn 1 exception.'
+              : step.explainer}
+          </p>
           <ul className="mt-3 space-y-1 text-sm text-[var(--muted)]">
-            {step.checklist.map((item) => (
+            {(state.currentStepId === 'movement.reinforcements' && state.battleRound === 1
+              ? [
+                  'Do not bring Strategic Reserves or Deep Strike units on in Battle Round 1.',
+                  'Skip to End of Movement unless a unit has a Turn 1 exception.',
+                ]
+              : step.checklist
+            ).map((item) => (
               <li key={item}>• {item}</li>
             ))}
           </ul>
           <div className="mt-4">
-            <StepActions state={state} roster={roster} dispatch={dispatch} />
+            <StepActions
+              state={state}
+              roster={roster}
+              dispatch={dispatch}
+              onOpenCombat={(unitId, weaponType) => setCombat({ unitId, weaponType })}
+              onSkipPhase={() => dispatch({ type: 'next' })}
+            />
           </div>
         </section>
         <TriggerList
@@ -109,6 +128,16 @@ export default function App() {
           setJumpOpen(false)
         }}
       />
+      {combat && (
+        <CombatScreen
+          state={state}
+          roster={roster}
+          unitId={combat.unitId}
+          weaponType={combat.weaponType}
+          dispatch={dispatch}
+          onClose={() => setCombat(null)}
+        />
+      )}
       <CustomTriggerSheet
         key={customOpen ? state.currentStepId : 'custom-closed'}
         open={customOpen}
