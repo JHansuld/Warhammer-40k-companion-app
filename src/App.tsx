@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArmyBoardMenu } from './components/ArmyBoardMenu'
 import { BottomNav } from './components/BottomNav'
 import { CustomTriggerSheet } from './components/CustomTriggerSheet'
 import { Hud } from './components/Hud'
@@ -9,7 +10,7 @@ import { StepActions } from './components/StepActions'
 import { TriggerList } from './components/TriggerList'
 import { UnitsDrawer } from './components/UnitsDrawer'
 import { currentStep, previousCursor } from './lib/flow'
-import { surfaceCustomTriggers, surfaceTriggers } from './lib/triggers'
+import { isArmyBoardTrigger, isMovementStep, surfaceCustomTriggers, surfaceTriggers } from './lib/triggers'
 import { useGame } from './state/useGame'
 import type { WeaponType } from './types/game'
 
@@ -52,6 +53,10 @@ export default function App() {
   const step = currentStep(state)
   const triggers = surfaceTriggers(state)
   const custom = surfaceCustomTriggers(state)
+  const armyBoardTriggers = triggers.filter((item) => isArmyBoardTrigger(item.trigger))
+  const unitTriggers = triggers.filter((item) => !isArmyBoardTrigger(item.trigger))
+  const movementStep = isMovementStep(state.currentStepId)
+  const bottomTriggers = movementStep ? [] : unitTriggers
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-md">
@@ -63,6 +68,12 @@ export default function App() {
         }}
       />
       <main className="safe-bottom px-3 pt-3">
+        <ArmyBoardMenu
+          key={state.currentStepId}
+          state={state}
+          triggers={armyBoardTriggers}
+          onUse={(triggerId, unitId) => dispatch({ type: 'useTrigger', triggerId, unitId })}
+        />
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--amber)]">{step.phase}</p>
           <h1 className="mt-1 text-2xl font-semibold leading-tight">{step.name}</h1>
@@ -88,6 +99,7 @@ export default function App() {
               state={state}
               roster={roster}
               dispatch={dispatch}
+              unitTriggers={movementStep ? unitTriggers : []}
               onOpenCombat={(unitId, weaponType) => setCombat({ unitId, weaponType })}
               onSkipPhase={() => dispatch({ type: 'next' })}
             />
@@ -95,7 +107,7 @@ export default function App() {
         </section>
         <TriggerList
           state={state}
-          triggers={triggers}
+          triggers={bottomTriggers}
           custom={custom}
           onUse={(triggerId, unitId) => dispatch({ type: 'useTrigger', triggerId, unitId })}
           onRemoveCustom={(id) => dispatch({ type: 'removeCustom', id })}

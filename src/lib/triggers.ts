@@ -162,6 +162,43 @@ export function surfaceCustomTriggers(state: GameState): CustomTrigger[] {
   return state.customTriggers.filter((trigger) => trigger.stepIds.includes(state.currentStepId))
 }
 
+export function isArmyBoardTrigger(trigger: RuleTrigger): boolean {
+  if (
+    trigger.source === 'stratagem' ||
+    trigger.source === 'army' ||
+    trigger.source === 'detachment' ||
+    trigger.source === 'mission'
+  ) {
+    return true
+  }
+  if (trigger.id === 'core.strategic-commander') return true
+  if (trigger.source !== 'core') return false
+  const conditions = trigger.conditions
+  if (!conditions) return true
+  return !(
+    conditions.keywords ||
+    conditions.anyKeywords ||
+    conditions.abilityIds ||
+    conditions.requireDeepStrike ||
+    conditions.requireInfiltrators ||
+    conditions.requireScouts ||
+    conditions.requireSmoke ||
+    conditions.requireHidden ||
+    conditions.requireHalfOrShocked ||
+    conditions.requireInReserves ||
+    conditions.requireTransport ||
+    conditions.requireBattleShocked
+  )
+}
+
+export function isMovementStep(stepId: GameState['currentStepId']): boolean {
+  return stepId.startsWith('movement.')
+}
+
+export function triggersForUnit(triggers: SurfacedTrigger[], unitId: string): SurfacedTrigger[] {
+  return triggers.filter((item) => !isArmyBoardTrigger(item.trigger) && item.eligibleUnitIds.includes(unitId))
+}
+
 export function unitFlags(live: UnitState): string[] {
   const flags: string[] = []
   if (live.isDestroyed) flags.push('Destroyed')

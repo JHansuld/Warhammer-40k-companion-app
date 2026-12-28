@@ -1,9 +1,13 @@
 import { useState } from 'react'
-import type { GameState, RosterDefinition, StepId } from '../types/game'
+import { triggersForUnit } from '../lib/triggers'
+import { MovementUnitAbilities } from './MovementUnitAbilities'
+import { UnitAbilityList } from './UnitAbilityList'
+import type { GameState, RosterDefinition, StepId, SurfacedTrigger } from '../types/game'
 
 interface Props {
   state: GameState
   roster: RosterDefinition
+  unitTriggers?: SurfacedTrigger[]
 }
 
 function phaseFor(stepId: StepId): 'command' | 'movement' | 'shooting' | 'charge' | null {
@@ -14,7 +18,7 @@ function phaseFor(stepId: StepId): 'command' | 'movement' | 'shooting' | 'charge
   return null
 }
 
-export function DefenseCards({ state, roster }: Props) {
+export function DefenseCards({ state, roster, unitTriggers = [] }: Props) {
   const [openId, setOpenId] = useState<string | null>(null)
   const phase = phaseFor(state.currentStepId)
   const units = roster.units.filter((unit) => {
@@ -35,8 +39,9 @@ export function DefenseCards({ state, roster }: Props) {
         if (phase === 'shooting' && live.isHidden) extras.push('Hidden: cannot be targeted by enemies more than 15" away.')
         if (phase === 'shooting' && unit.smoke) extras.push('SMOKE: this unit can be targeted by Smokescreen.')
         if (live.isBattleShocked) extras.push('Battle-shocked: OC is “-” and this unit cannot be targeted by Stratagems.')
+        const stepAbilities = triggersForUnit(unitTriggers, unit.id)
         return (
-          <article key={unit.id} className="rounded-2xl border border-[var(--line)] bg-[var(--panel-2)]">
+          <article key={unit.id} className="rounded-2xl border border-[var(--line)] bg-[var(--panel-2)]" data-unit-card={unit.id}>
             <button
               type="button"
               onClick={() => setOpenId(open ? null : unit.id)}
@@ -47,6 +52,11 @@ export function DefenseCards({ state, roster }: Props) {
                 T{unit.defense.toughness} · {unit.defense.save}+ · W{unit.defense.wounds}
               </span>
             </button>
+            {stepAbilities.length > 0 && (
+              <div className="px-3 pb-3">
+                <UnitAbilityList abilities={stepAbilities} />
+              </div>
+            )}
             {open && (
               <div className="border-t border-[var(--line)] px-3 py-3">
                 <div className="grid grid-cols-3 gap-2 text-center">
@@ -78,6 +88,12 @@ export function DefenseCards({ state, roster }: Props) {
           </article>
         )
       })}
+      <MovementUnitAbilities
+        state={state}
+        roster={roster}
+        triggers={unitTriggers}
+        excludeUnitIds={units.map((unit) => unit.id)}
+      />
     </div>
   )
 }

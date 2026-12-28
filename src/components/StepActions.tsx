@@ -1,11 +1,15 @@
+import { triggersForUnit } from '../lib/triggers'
 import { DefenseCards } from './DefenseCards'
+import { MovementUnitAbilities } from './MovementUnitAbilities'
+import { UnitAbilityList } from './UnitAbilityList'
 import type { GameDispatch } from '../state/useGame'
-import type { GameState, RosterDefinition, WeaponType } from '../types/game'
+import type { GameState, RosterDefinition, SurfacedTrigger, WeaponType } from '../types/game'
 
 interface Props {
   state: GameState
   roster: RosterDefinition
   dispatch: GameDispatch
+  unitTriggers: SurfacedTrigger[]
   onOpenCombat: (unitId: string, weaponType: WeaponType) => void
   onSkipPhase: () => void
 }
@@ -24,11 +28,11 @@ function opponentDefensePhase(state: GameState): boolean {
   )
 }
 
-export function StepActions({ state, roster, dispatch, onOpenCombat, onSkipPhase }: Props) {
+export function StepActions({ state, roster, dispatch, unitTriggers, onOpenCombat, onSkipPhase }: Props) {
   const step = state.currentStepId
 
   if (opponentDefensePhase(state) && step !== 'movement.reinforcements' && step !== 'command.gain_cp' && step !== 'command.battle_shock') {
-    return <DefenseCards state={state} roster={roster} />
+    return <DefenseCards state={state} roster={roster} unitTriggers={unitTriggers} />
   }
 
   if (step === 'pre_game.muster_leaders') {
@@ -415,6 +419,7 @@ export function StepActions({ state, roster, dispatch, onOpenCombat, onSkipPhase
           >
             Skip to End of Movement
           </button>
+          <MovementUnitAbilities state={state} roster={roster} triggers={unitTriggers} />
         </div>
       )
     }
@@ -423,15 +428,23 @@ export function StepActions({ state, roster, dispatch, onOpenCombat, onSkipPhase
       <div className="space-y-2">
         {reserves.length === 0 && <p className="text-sm text-[var(--muted)]">No units are waiting in Reserves.</p>}
         {reserves.map((live) => (
-          <button
-            key={live.unitId}
-            type="button"
-            onClick={() => dispatch({ type: 'setDeployment', unitId: live.unitId, status: 'on_battlefield' })}
-            className="w-full rounded-xl bg-[var(--panel-2)] px-3 py-3 text-left"
-          >
-            Arrive {unitName(roster, live.unitId)} · more than 8" from enemies
-          </button>
+          <div key={live.unitId} className="rounded-xl bg-[var(--panel-2)] px-3 py-3" data-unit-card={live.unitId}>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'setDeployment', unitId: live.unitId, status: 'on_battlefield' })}
+              className="w-full text-left"
+            >
+              Arrive {unitName(roster, live.unitId)} · more than 8" from enemies
+            </button>
+            <UnitAbilityList abilities={triggersForUnit(unitTriggers, live.unitId)} />
+          </div>
         ))}
+        <MovementUnitAbilities
+          state={state}
+          roster={roster}
+          triggers={unitTriggers}
+          excludeUnitIds={reserves.map((unit) => unit.unitId)}
+        />
       </div>
     )
   }
@@ -465,23 +478,40 @@ export function StepActions({ state, roster, dispatch, onOpenCombat, onSkipPhase
   }
 
   if (['movement.move', 'charge.charge'].includes(step) && state.activePlayer === 'you') {
+    const movers = state.units.filter((unit) => !unit.isDestroyed && unit.deploymentStatus === 'on_battlefield')
     return (
       <div className="space-y-2">
-        {state.units
-          .filter((unit) => !unit.isDestroyed && unit.deploymentStatus === 'on_battlefield')
-          .map((live) => (
+        {movers.map((live) => (
+          <div
+            key={live.unitId}
+            className={`rounded-xl px-3 py-3 ${live.actedThisPhase ? 'bg-[rgba(52,211,153,0.16)]' : 'bg-[var(--panel-2)]'}`}
+            data-unit-card={live.unitId}
+          >
             <button
-              key={live.unitId}
               type="button"
               onClick={() => dispatch({ type: 'toggleUnit', unitId: live.unitId, field: 'actedThisPhase' })}
-              className={`w-full rounded-xl px-3 py-3 text-left ${live.actedThisPhase ? 'bg-[rgba(52,211,153,0.16)]' : 'bg-[var(--panel-2)]'}`}
+              className="w-full text-left"
             >
-              {unitName(roster, live.unitId)}
+              {unitName(roster, live.unitId)}{' '}
               <span className="ml-2 text-xs text-[var(--muted)]">{live.actedThisPhase ? 'Acted' : 'Mark acted'}</span>
             </button>
-          ))}
+            {step === 'movement.move' && <UnitAbilityList abilities={triggersForUnit(unitTriggers, live.unitId)} />}
+          </div>
+        ))}
+        {step === 'movement.move' && (
+          <MovementUnitAbilities
+            state={state}
+            roster={roster}
+            triggers={unitTriggers}
+            excludeUnitIds={movers.map((unit) => unit.unitId)}
+          />
+        )}
       </div>
     )
+  }
+
+  if ((step === 'movement.start' || step === 'movement.end') && state.activePlayer === 'you') {
+    return <MovementUnitAbilities state={state} roster={roster} triggers={unitTriggers} />
   }
 
   return null
@@ -522,7 +552,7 @@ function CombatUnitList({
             onClick={() => onOpen(live.unitId)}
             className={`w-full rounded-xl px-3 py-3 text-left ${live.actedThisPhase ? 'bg-[rgba(52,211,153,0.16)]' : 'bg-[var(--panel-2)]'}`}
           >
-            {unitName(roster, live.unitId)}
+            {unitName(roster, live.unitId)}{' '}
             <span className="ml-2 text-xs text-[var(--muted)]">{live.actedThisPhase ? actionLabel : idleLabel}</span>
           </button>
         ))}
