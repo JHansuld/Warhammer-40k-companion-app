@@ -20,12 +20,14 @@ interface Props {
 
 function Stepper({
   label,
+  note,
   value,
   min,
   max,
   onChange,
 }: {
   label: string
+  note?: string
   value: number
   min: number
   max: number
@@ -34,6 +36,7 @@ function Stepper({
   return (
     <div className="rounded-2xl bg-[var(--panel-2)] p-3">
       <div className="text-sm text-[var(--muted)]">{label}</div>
+      {note && <p className="mt-1 text-xs leading-4 text-[var(--muted)]">{note}</p>}
       <div className="mt-2 flex items-center gap-2">
         <button
           type="button"
@@ -203,8 +206,10 @@ function AttackWizard({
   const [stealth, setStealth] = useState(false)
   const [plusOne, setPlusOne] = useState(false)
   const [hits, setHits] = useState(0)
+  const [lethalHits, setLethalHits] = useState(0)
   const [toughness, setToughness] = useState(4)
   const [wounds, setWounds] = useState(0)
+  const [lethalWounds, setLethalWounds] = useState(0)
   const [failedSaves, setFailedSaves] = useState(0)
   const [damageRolls, setDamageRolls] = useState<number[]>([])
 
@@ -219,14 +224,65 @@ function AttackWizard({
   const skill = weapon.skill ? modifiedSkill(weapon.skill, { cover, stealth, plusOne }) : null
   const woundOn = woundTarget(weapon.strength, toughness)
   const flatDamage = parseFixed(weapon.damage)
+  const savesToRoll = wounds + lethalHits
+  const damagingHits = failedSaves + lethalWounds
   const totalDamage = useMemo(() => {
-    if (flatDamage !== null) return failedSaves * flatDamage
-    return damageRolls.slice(0, failedSaves).reduce((sum, value) => sum + value, 0)
-  }, [damageRolls, failedSaves, flatDamage])
+    if (flatDamage !== null) return damagingHits * flatDamage
+    return damageRolls.slice(0, damagingHits).reduce((sum, value) => sum + value, 0)
+  }, [damageRolls, damagingHits, flatDamage])
+
+  const clampPair = (primary: number, other: number, cap: number) => {
+    const nextPrimary = Math.min(cap, Math.max(0, primary))
+    const nextOther = Math.min(Math.max(0, other), Math.max(0, cap - nextPrimary))
+    return [nextPrimary, nextOther] as const
+  }
+
+  const updateHits = (value: number) => {
+    const [nextHits, nextLethal] = clampPair(value, lethalHits, dice)
+    setHits(nextHits)
+    setLethalHits(nextLethal)
+    const [nextWounds, nextLethalWounds] = clampPair(wounds, lethalWounds, nextHits)
+    setWounds(nextWounds)
+    setLethalWounds(nextLethalWounds)
+    setFailedSaves((current) => Math.min(current, nextWounds + nextLethal))
+  }
+
+  const updateLethalHits = (value: number) => {
+    const [nextLethal, nextHits] = clampPair(value, hits, dice)
+    setLethalHits(nextLethal)
+    setHits(nextHits)
+    setFailedSaves((current) => Math.min(current, wounds + nextLethal))
+  }
+
+  const updateWounds = (value: number) => {
+    const [nextWounds, nextLethalWounds] = clampPair(value, lethalWounds, hits)
+    setWounds(nextWounds)
+    setLethalWounds(nextLethalWounds)
+    setFailedSaves((current) => Math.min(current, nextWounds + lethalHits))
+  }
+
+  const updateLethalWounds = (value: number) => {
+    const [nextLethalWounds, nextWounds] = clampPair(value, wounds, hits)
+    setLethalWounds(nextLethalWounds)
+    setWounds(nextWounds)
+  }
 
   const goHits = () => {
-    if (torrent) setHits(dice)
+    if (torrent) {
+      setHits(dice)
+      setLethalHits(0)
+    } else {
+      const [nextHits, nextLethal] = clampPair(hits, lethalHits, dice)
+      setHits(nextHits)
+      setLethalHits(nextLethal)
+    }
     setStep(2)
+  }
+
+  const goDamage = () => {
+    const count = failedSaves + lethalWounds
+    setDamageRolls((current) => Array.from({ length: count }, (_, index) => current[index] ?? 1))
+    setStep(5)
   }
 
   return (
@@ -278,7 +334,7 @@ function AttackWizard({
       )}
 
       {step === 2 && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" data-combat-step="2">
           {torrent || !skill ? (
             <p className="rounded-2xl bg-[var(--panel)] px-4 py-4 text-sm">
               Torrent weapons hit automatically. All {dice} attacks hit.
@@ -296,70 +352,142 @@ function AttackWizard({
                   <Toggle label="+1 to hit" on={plusOne} onToggle={() => setPlusOne((value) => !value)} />
                 </div>
               )}
-              <Stepper label={`Hits — dice that rolled ${skill}+`} value={hits} min={0} max={dice} onChange={setHits} />
             </>
           )}
+          <Stepper
+            label={torrent || !skill ? 'Hits — attacks that proceed to the Wound Roll' : `Hits — dice that rolled ${skill}+`}
+            value={hits}
+            min={0}
+            max={Math.max(0, dice - lethalHits)}
+            onChange={updateHits}
+          />
+          <Stepper
+            label="Lethal Hits"
+            note="Skip Wound roll — added straight to Saves."
+            value={lethalHits}
+            min={0}
+            max={Math.max(0, dice - hits)}
+            onChange={updateLethalHits}
+          />
+          <p className="text-xs text-[var(--muted)]">
+            {hits + lethalHits} of {dice} attack dice accounted for.
+          </p>
           <Nav onBack={() => setStep(1)} onNext={() => setStep(3)} nextLabel="Next: Wound Roll" />
         </div>
       )}
 
       {step === 3 && (
-        <div className="mt-4 space-y-3">
-          <p className="text-sm">Roll {hits} dice — one for each hit.</p>
-          <Stepper label="Opponent Toughness (T)" value={toughness} min={2} max={14} onChange={setToughness} />
-          <div className="flex flex-wrap gap-2">
-            {[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setToughness(value)}
-                className={`h-11 min-w-11 rounded-xl px-3 text-sm font-semibold ${
-                  toughness === value ? 'bg-[var(--amber)] text-black' : 'bg-[var(--panel-2)]'
-                }`}
-              >
-                T{value}
-              </button>
-            ))}
-          </div>
-          <div className="rounded-2xl bg-[rgba(224,177,90,0.14)] px-4 py-4 text-center">
-            <div className="text-xs uppercase tracking-wide text-[var(--amber)]">
-              S {weapon.strength} vs T {toughness}
-            </div>
-            <div className="mt-1 text-4xl font-semibold">{woundOn}+</div>
-          </div>
-          <Stepper label={`Wounds — dice that rolled ${woundOn}+`} value={wounds} min={0} max={hits} onChange={setWounds} />
+        <div className="mt-4 space-y-3" data-combat-step="3">
+          {hits === 0 ? (
+            <p className="rounded-2xl bg-[var(--panel)] px-4 py-4 text-sm font-semibold">0 dice to roll to wound</p>
+          ) : (
+            <p className="text-sm">
+              Roll {hits} {hits === 1 ? 'die' : 'dice'} — one for each normal hit. Lethal Hits are not rolled to wound.
+            </p>
+          )}
+          {lethalHits > 0 && (
+            <p className="rounded-xl bg-[rgba(224,177,90,0.14)] px-3 py-2 text-sm text-[var(--amber)]">
+              +{lethalHits} Lethal Hit{lethalHits === 1 ? '' : 's'} auto-wounded → skipping to Saves
+            </p>
+          )}
+          {hits > 0 && (
+            <>
+              <Stepper label="Opponent Toughness (T)" value={toughness} min={2} max={14} onChange={setToughness} />
+              <div className="flex flex-wrap gap-2">
+                {[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setToughness(value)}
+                    className={`h-11 min-w-11 rounded-xl px-3 text-sm font-semibold ${
+                      toughness === value ? 'bg-[var(--amber)] text-black' : 'bg-[var(--panel-2)]'
+                    }`}
+                  >
+                    T{value}
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-2xl bg-[rgba(224,177,90,0.14)] px-4 py-4 text-center">
+                <div className="text-xs uppercase tracking-wide text-[var(--amber)]">
+                  S {weapon.strength} vs T {toughness}
+                </div>
+                <div className="mt-1 text-4xl font-semibold">{woundOn}+</div>
+              </div>
+            </>
+          )}
+          <Stepper
+            label={hits === 0 ? 'Wounds' : `Wounds — dice that rolled ${woundOn}+`}
+            value={wounds}
+            min={0}
+            max={Math.max(0, hits - lethalWounds)}
+            onChange={updateWounds}
+          />
+          <Stepper
+            label="Lethal Wounds"
+            note="Skip Save roll — added straight to Damage."
+            value={lethalWounds}
+            min={0}
+            max={Math.max(0, hits - wounds)}
+            onChange={updateLethalWounds}
+          />
           <Nav onBack={() => setStep(2)} onNext={() => setStep(4)} nextLabel="Next: Saves" />
         </div>
       )}
 
       {step === 4 && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" data-combat-step="4">
           <div className="rounded-2xl bg-[rgba(224,177,90,0.14)] px-4 py-4 text-center">
             <div className="text-xs uppercase tracking-wide text-[var(--amber)]">Armour Penetration</div>
             <div className="mt-1 text-4xl font-semibold">AP {weapon.ap}</div>
-            <p className="mt-2 text-sm text-[var(--muted)]">Opponent rolls {wounds} saves and applies AP {weapon.ap}.</p>
+            {savesToRoll === 0 ? (
+              <p className="mt-2 text-sm font-semibold">0 saves to roll</p>
+            ) : (
+              <p className="mt-2 text-sm text-[var(--muted)]">
+                {lethalHits > 0
+                  ? `${savesToRoll} saves to roll (${wounds} wound${wounds === 1 ? '' : 's'} + ${lethalHits} Lethal Hit${lethalHits === 1 ? '' : 's'})`
+                  : `Opponent rolls ${savesToRoll} save${savesToRoll === 1 ? '' : 's'}`}{' '}
+                and applies AP {weapon.ap}.
+              </p>
+            )}
           </div>
-          <Stepper label="Failed saves that went through" value={failedSaves} min={0} max={wounds} onChange={setFailedSaves} />
-          <Nav onBack={() => setStep(3)} onNext={() => setStep(5)} nextLabel="Next: Damage" />
+          {lethalWounds > 0 && (
+            <p className="rounded-xl bg-[rgba(224,177,90,0.14)] px-3 py-2 text-sm text-[var(--amber)]">
+              +{lethalWounds} Lethal Wound{lethalWounds === 1 ? '' : 's'} bypass saves → straight to Damage
+            </p>
+          )}
+          <Stepper
+            label="Failed saves that went through"
+            value={failedSaves}
+            min={0}
+            max={savesToRoll}
+            onChange={(value) => setFailedSaves(Math.min(savesToRoll, Math.max(0, value)))}
+          />
+          <Nav onBack={() => setStep(3)} onNext={goDamage} nextLabel="Next: Damage" />
         </div>
       )}
 
       {step === 5 && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" data-combat-step="5">
+          {lethalWounds > 0 && (
+            <p className="rounded-xl bg-[rgba(224,177,90,0.14)] px-3 py-2 text-sm">
+              {failedSaves} failed save{failedSaves === 1 ? '' : 's'} + {lethalWounds} Lethal Wound
+              {lethalWounds === 1 ? '' : 's'} = {damagingHits} damaging hit{damagingHits === 1 ? '' : 's'}
+            </p>
+          )}
           {flatDamage !== null ? (
             <div className="rounded-2xl bg-[var(--panel)] px-4 py-4 text-center">
               <div className="text-sm text-[var(--muted)]">
-                {failedSaves} failed saves × {flatDamage} damage
+                {damagingHits} damaging hit{damagingHits === 1 ? '' : 's'} × {flatDamage} damage
               </div>
               <div className="mt-1 text-4xl font-semibold">{totalDamage}</div>
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-sm">Damage is {weapon.damage}. Enter the damage for each failed save.</p>
-              {Array.from({ length: failedSaves }, (_, index) => (
+              <p className="text-sm">Damage is {weapon.damage}. Enter the damage for each damaging hit.</p>
+              {Array.from({ length: damagingHits }, (_, index) => (
                 <Stepper
                   key={index}
-                  label={`Damage from save ${index + 1}`}
+                  label={`Damage from hit ${index + 1}`}
                   value={damageRolls[index] ?? 1}
                   min={1}
                   max={12}
