@@ -4,6 +4,8 @@ Mobile-first tabletop companion for Warhammer 40,000 11th Edition. It walks pre-
 
 Live app: https://turn-companion.apps.grok.bot
 
+GitHub Pages: https://jhansuld.github.io/Warhammer-40k-companion-app/
+
 ## Features
 
 - Pre-game and deployment, then Battle Rounds 1–5 with 11th Edition phase sub-steps

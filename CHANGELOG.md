@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.1] - 2026-12-29
+
+### Added
+
+- GitHub Pages hosting for browser testing at https://jhansuld.github.io/Warhammer-40k-companion-app/.
+- GitHub Actions workflow that builds the Vite app on every push to `main` and deploys `dist` to GitHub Pages.
+
+### Changed
+
+- Production builds can use the Pages subpath `/Warhammer-40k-companion-app/` via `VITE_BASE`, while the root Grok Build deploy stays on `/`.
+
 ## [v0.4.0] - 2026-12-28
 
 ### Added
